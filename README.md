@@ -1,7 +1,7 @@
 # gns3-labforge
 
 [![CI](https://github.com/GueppeI/gns3-labforge/actions/workflows/ci.yml/badge.svg)](https://github.com/GueppeI/gns3-labforge/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.9%20%E2%86%92%203.13-blue)
+![Python](https://img.shields.io/badge/python-3.9%20%E2%86%92%203.14-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 **Lab as code pour GNS3** : on décrit un réseau dans un fichier YAML (équipements, adresses, OSPF,
@@ -199,9 +199,9 @@ python -m unittest discover -s tests -t . -v
 ruff check .
 ```
 
-54 tests unitaires, sans GNS3 : un **faux routeur IOS** Telnet (avec négociation d'options) et un
+56 tests unitaires, sans GNS3 : un **faux routeur IOS** Telnet (avec négociation d'options) et un
 **faux serveur GNS3** HTTP tournent dans des threads. La CI GitHub Actions lance le lint, les tests
-sur Python 3.9, 3.11 et 3.13, valide le lab de démo et vérifie que le lab cassé est bien refusé.
+sur Python 3.10, 3.12, 3.13 et 3.14 (3.9 testé en local sur macOS), valide le lab de démo et vérifie que le lab cassé est bien refusé.
 
 ## Licence
 
