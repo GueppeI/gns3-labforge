@@ -1,0 +1,33 @@
+# Lab volontairement faux : montre ce que « labforge validate » détecte
+# avant même de démarrer GNS3.
+lab:
+  name: Exemple_Casse
+
+nodes:
+  R1:
+    interfaces:
+      f0/0: 10.0.0.1/30
+      f1/0: 192.168.1.1/24
+      f1/1: 10.0.0.1/30               # adresse déjà utilisée
+    static_routes:
+      - 0.0.0.0/0 172.16.0.1          # next-hop sur aucun réseau connecté
+    ospf: {area: 0, router_id: 1.1.1.1}
+  R2:
+    interfaces:
+      f0/0: 10.0.0.6/30               # pas dans le même /30 que R1
+      f1/0: {ip: 192.168.2.1/24, acl_in: FILTRE}   # ACL jamais définie
+    ospf: {area: 1, router_id: 1.1.1.1}            # aire et router-id en conflit
+  SW1: {template: Ethernet switch}
+  PC1: {template: VPCS, ip: 192.168.1.10/24, gateway: 192.168.10.1}   # passerelle hors réseau
+  PC2: {template: VPCS, ip: dhcp}                                     # aucun serveur DHCP
+
+links:
+  - [R1:f0/0, R2:f0/0]
+  - [R1:f1/0, SW1:e0]
+  - [PC1:e0, SW1:e1]
+  - [PC2:e0, SW1:e2]
+  - [R2:f1/0, R1:f1/0]               # interface déjà câblée
+  - [R2:f3/0, PC1:e0]                # port inexistant sur un c7200
+
+tests:
+  - ping: {from: PC9, to: 8.8.8.8}

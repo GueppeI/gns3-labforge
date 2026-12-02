@@ -1,0 +1,153 @@
+# Lab de démonstration : PME avec deux sites reliés en triangle OSPF.
+#  - EDGE : routeur de bordure (NAT/PAT vers l'ISP, route par défaut annoncée en OSPF)
+#  - CORE1 / CORE2 : routeurs de site, serveur DHCP central sur CORE1, relais sur CORE2
+#  - ACL sur CORE2 : le LAN-A ne doit pas pinguer le serveur SRV-B
+#  - tests : connectivité, NAT, ACL, puis panne d'un lien et mesure de la reconvergence
+lab:
+  name: LabForge_Entreprise
+  description: "LabForge – PME 2 sites, OSPF + NAT + DHCP relais + ACL"
+  settle: 40
+
+defaults:
+  template: c7200
+
+nodes:
+  ISP:
+    x: 0
+    y: -330
+    interfaces:
+      Loopback0: 8.8.8.8/32            # « Internet »
+      f0/0: {ip: 203.0.113.2/30, description: vers EDGE}
+
+  EDGE:
+    x: 0
+    y: -170
+    interfaces:
+      f0/0: {ip: 203.0.113.1/30, nat: outside, description: vers ISP}
+      f1/0: {ip: 10.0.1.1/30, nat: inside, description: vers CORE1}
+      f1/1: {ip: 10.0.2.1/30, nat: inside, description: vers CORE2}
+    static_routes:
+      - 0.0.0.0/0 203.0.113.2
+    ospf:
+      router_id: 1.1.1.1
+      interfaces: [f1/0, f1/1]
+      default_originate: true
+    nat:
+      overload: f0/0
+      inside: [192.168.0.0/16]
+
+  CORE1:
+    x: -230
+    y: 0
+    interfaces:
+      f0/0: {ip: 192.168.10.1/24, description: LAN-A}
+      f1/0: {ip: 10.0.1.2/30, description: vers EDGE}
+      f1/1: {ip: 10.0.12.1/30, description: vers CORE2}
+    ospf:
+      router_id: 2.2.2.2
+      passive: [f0/0]
+    dhcp:
+      - pool: LAN-A
+        network: 192.168.10.0/24
+        gateway: 192.168.10.1
+        dns: 8.8.8.8
+        domain: site-a.labforge.local
+        exclude: [192.168.10.1-192.168.10.99]
+      - pool: LAN-B                     # servi à distance via le relais de CORE2
+        network: 192.168.20.0/24
+        gateway: 192.168.20.1
+        dns: 8.8.8.8
+        domain: site-b.labforge.local
+        exclude: [192.168.20.1-192.168.20.99]
+
+  CORE2:
+    x: 230
+    y: 0
+    interfaces:
+      f0/0: {ip: 192.168.20.1/24, description: LAN-B, helper: 10.0.12.1, acl_out: PROTECT-SRV}
+      f1/0: {ip: 10.0.2.2/30, description: vers EDGE}
+      f1/1: {ip: 10.0.12.2/30, description: vers CORE1}
+    ospf:
+      router_id: 3.3.3.3
+      passive: [f0/0]
+    acls:
+      PROTECT-SRV:
+        - remark le LAN-A ne doit pas pinguer SRV-B
+        - deny icmp 192.168.10.0 0.0.0.255 host 192.168.20.50 echo
+        - permit ip any any
+
+  SW-A: {template: Ethernet switch, x: -230, y: 150}
+  SW-B: {template: Ethernet switch, x: 230, y: 150}
+  PCA: {template: VPCS, ip: dhcp, x: -230, y: 290}
+  PCB: {template: VPCS, ip: dhcp, x: 140, y: 290}
+  SRV-B: {template: VPCS, ip: 192.168.20.50/24, gateway: 192.168.20.1, x: 320, y: 290}
+
+links:
+  - [ISP:f0/0, EDGE:f0/0]
+  - [EDGE:f1/0, CORE1:f1/0]
+  - [EDGE:f1/1, CORE2:f1/0]
+  - [CORE1:f1/1, CORE2:f1/1]
+  - [CORE1:f0/0, SW-A:e0]
+  - [PCA:e0, SW-A:e1]
+  - [CORE2:f0/0, SW-B:e0]
+  - [PCB:e0, SW-B:e1]
+  - [SRV-B:e0, SW-B:e2]
+
+tests:
+  # --- état initial -------------------------------------------------------
+  - name: Convergence initiale (PCB -> Internet)
+    converge: {from: PCB, to: 8.8.8.8, timeout: 120}
+  - name: EDGE a 2 voisins OSPF FULL
+    show: {node: EDGE, command: show ip ospf neighbor, match: FULL, count: 2}
+  - name: Route par défaut apprise par OSPF sur CORE1
+    show: {node: CORE1, command: show ip route ospf, match: 'O\*E2\s+0\.0\.0\.0/0'}
+  - name: 2 baux DHCP (local + relais) sur CORE1
+    show: {node: CORE1, command: show ip dhcp binding, match: '192\.168\.(10|20)\.1\d\d', count: 2}
+
+  # --- connectivité, NAT, ACL --------------------------------------------
+  - name: PCA -> PCB (inter-sites via OSPF)
+    ping: {from: PCA, to: PCB}
+  - name: PCB -> Internet (NAT/PAT)
+    ping: {from: PCB, to: 8.8.8.8}
+  - name: Traduction PAT visible sur EDGE
+    show: {node: EDGE, command: show ip nat translations, match: 'icmp 203\.0\.113\.1:'}
+  - name: PCB -> SRV-B (même LAN)
+    ping: {from: PCB, to: SRV-B}
+  - name: PCA -> SRV-B bloqué par l'ACL
+    ping: {from: PCA, to: SRV-B, expect: failure}
+  - name: Compteur de l'ACL incrémenté
+    show: {node: CORE2, command: show access-lists PROTECT-SRV, match: 'deny icmp .* \(\d+ match'}
+  - name: L'ISP ne route pas les adresses privées
+    ping: {from: ISP, to: 192.168.10.1, expect: failure}
+  - name: Chemin nominal PCA -> Internet par le lien direct
+    trace: {from: PCA, to: 8.8.8.8, via: 10.0.1.1, not_via: 10.0.12.2}
+
+  # --- panne 1 : câble coupé (le routeur ne voit rien, timer OSPF dead) -------
+  - name: Coupure du câble EDGE-CORE1
+    cut_link: [EDGE:f1/0, CORE1:f1/0]
+  - name: Reconvergence après coupure de câble
+    converge: {from: PCA, to: 8.8.8.8, timeout: 120}
+  - name: Nouveau chemin via CORE2
+    trace: {from: PCA, to: 8.8.8.8, via: 10.0.12.2, not_via: 10.0.1.1}
+  - name: CORE1 n'a plus qu'un voisin
+    show: {node: CORE1, command: show ip ospf neighbor, match: FULL, count: 1}
+  - name: Réparation du câble
+    restore_link: [EDGE:f1/0, CORE1:f1/0]
+  - name: Attente de la réadjacence
+    wait: 50
+  - name: EDGE retrouve ses 2 voisins
+    show: {node: EDGE, command: show ip ospf neighbor, match: FULL, count: 2}
+  - name: Retour au chemin nominal
+    trace: {from: PCA, to: 8.8.8.8, via: 10.0.1.1}
+
+  # --- panne 2 : interface éteinte (détection immédiate) ------------------
+  - name: Shutdown de CORE1 Fa1/0
+    shutdown: CORE1:f1/0
+  - name: Reconvergence après shutdown
+    converge: {from: PCA, to: 8.8.8.8, timeout: 120}
+  - name: Réactivation de CORE1 Fa1/0
+    no_shutdown: CORE1:f1/0
+  - name: Attente de la réadjacence (2)
+    wait: 50
+  - name: Lab revenu à l'état nominal
+    show: {node: EDGE, command: show ip ospf neighbor, match: FULL, count: 2}

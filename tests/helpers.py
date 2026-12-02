@@ -1,0 +1,88 @@
+"""Outils communs aux tests : lab minimal et faux serveurs."""
+import copy
+import socket
+import threading
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+DEMO = ROOT / "labs" / "entreprise-ospf.yml"
+
+
+def demo_data():
+    return yaml.safe_load(DEMO.read_text(encoding="utf-8"))
+
+
+def mutate(fn):
+    data = copy.deepcopy(demo_data())
+    fn(data)
+    return data
+
+
+class FakeIOS(threading.Thread):
+    """Faux routeur IOS joignable en Telnet sur 127.0.0.1 (une connexion)."""
+
+    def __init__(self, hostname="R1"):
+        super().__init__(daemon=True)
+        self.srv = socket.socket()
+        self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(1)
+        self.port = self.srv.getsockname()[1]
+        self.hostname = hostname
+        self.mode = ">"
+        self.received_negotiation = b""
+        self.lines = []
+
+    def prompt(self):
+        return f"\r\n{self.hostname}{self.mode}".encode()
+
+    def answer(self, line):
+        if line in ("enable",):
+            self.mode = "#"
+        elif line == "configure terminal":
+            self.mode = "(config)#"
+            return b"Enter configuration commands, one per line.  End with CNTL/Z."
+        elif line.startswith("interface "):
+            self.mode = "(config-if)#"
+        elif line == "exit":
+            self.mode = "(config)#" if self.mode != "#" else "#"
+        elif line == "end":
+            self.mode = "#" if self.mode != ">" else ">"
+        elif line == "bogus command":
+            return b"                 ^\r\n% Invalid input detected at '^' marker."
+        elif line.startswith("ping "):
+            return (b"Type escape sequence to abort.\r\nSending 5, 100-byte ICMP Echos to 8.8.8.8\r\n"
+                    b".!!!!\r\nSuccess rate is 80 percent (4/5), round-trip min/avg/max = 1/2/4 ms")
+        elif line == "write memory":
+            return b"Building configuration...\r\n[OK]"
+        elif line == "show version":
+            return b"Cisco IOS Software, 7200 Software (C7200-ADVENTERPRISEK9-M)"
+        return b""
+
+    def run(self):
+        conn, _ = self.srv.accept()
+        # négociation Telnet comme Dynamips : WILL ECHO, WILL SGA, DO NAWS
+        conn.sendall(bytes([255, 251, 1, 255, 251, 3, 255, 253, 31]))
+        conn.sendall(b"\r\n\r\nPress RETURN to get started!\r\n")
+        buf = b""
+        while True:
+            try:
+                data = conn.recv(4096)
+            except OSError:
+                break
+            if not data:
+                break
+            while data.startswith(b"\xff") and len(data) >= 3:
+                self.received_negotiation += data[:3]
+                data = data[3:]
+            buf += data
+            while b"\r" in buf:
+                line, buf = buf.split(b"\r", 1)
+                text = line.decode()
+                self.lines.append(text)
+                out = self.answer(text)
+                conn.sendall(text.encode() + (b"\r\n" + out if out else b"") + self.prompt())
+        conn.close()
+        self.srv.close()

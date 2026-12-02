@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gns3-labforge"
+version = "1.0.0"
+description = "Labs réseau GNS3 décrits en YAML : validation, construction, configuration et tests automatiques"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Ianis Gueppe"}]
+dependencies = ["PyYAML>=6"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Networking",
+  "Intended Audience :: Education",
+]
+
+[project.scripts]
+labforge = "labforge.cli:main"
+
+[tool.setuptools]
+packages = ["labforge"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]
+ignore = ["E741"]

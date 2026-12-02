@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e .
+      - name: Tests unitaires (faux routeur Telnet + faux serveur GNS3)
+        run: python -m unittest discover -s tests -t . -v
+      - name: Validation des labs fournis
+        run: labforge validate labs/entreprise-ospf.yml
+      - name: Le lab cassé doit être refusé
+        run: |
+          if labforge validate labs/exemple-casse.yml; then
+            echo "le lab cassé aurait dû échouer"; exit 1
+          fi
+      - name: Génération des configurations
+        run: labforge render labs/entreprise-ospf.yml -o out/ci && ls out/ci/configs
