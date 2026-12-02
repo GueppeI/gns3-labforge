@@ -24,7 +24,8 @@ $ labforge run labs/entreprise-ospf.yml --force
 ▶ construction      projet + 9 nœuds + 9 liens, démarrage
 ▶ configuration     4 routeurs en parallèle (~30 s), puis 3 PC (DHCP)
 ▶ tests             25 étapes : connectivité, NAT, ACL, 2 pannes avec mesures
-  22/22 vérifications réussies  → out/LabForge_Entreprise/report.md
+  19/19 vérifications réussies  → out/LabForge_Entreprise/report.md
+  terminé en 294s
 ```
 
 ## Lab de démonstration
@@ -63,7 +64,27 @@ graph LR
 Les tests enchaînent une **coupure de câble** (le routeur ne voit rien et attend le *dead timer* OSPF)
 puis un **`shutdown`** (détection immédiate), et mesurent le temps de reconvergence dans les deux cas.
 
-<!--RESULTS-->
+## Résultats réels (GNS3 2.2.61, Dynamips c7200, MacBook M5)
+
+Exécution complète depuis zéro : **19/19 vérifications vertes en 294 s**, construction comprise.
+Le rapport généré est dans [`docs/exemple-execution/rapport.md`](docs/exemple-execution/rapport.md),
+avec les configurations envoyées et les `show running-config` relevés après coup.
+
+| Mesure | Valeur | Explication |
+|---|---:|---|
+| Reconvergence après **coupure du câble** EDGE–CORE1 | **42,8 s** | l'interface reste « up » : il faut attendre le *dead interval* OSPF (4 × hello = 40 s) |
+| Reconvergence après **`shutdown`** de la même interface | **8,9 s** | la perte est détectée tout de suite, il ne reste que le calcul SPF et la mise à jour des LSA |
+| Chemin PCA → Internet nominal | `192.168.10.1 → 10.0.1.1 → 8.8.8.8` | lien direct CORE1–EDGE |
+| Chemin pendant la panne | `192.168.10.1 → 10.0.12.2 → 10.0.2.1 → 8.8.8.8` | détour par CORE2, puis retour au chemin nominal après réparation |
+
+On voit ainsi concrètement pourquoi on règle les timers OSPF (ou qu'on utilise BFD) sur les
+liens où une panne n'éteint pas l'interface (média partagé, convertisseur de média, lien opérateur).
+
+| | |
+|---|---|
+| ![run](docs/captures/06-run-build.png) | ![tests](docs/captures/07-run-tests.png) |
+| ![nat](docs/captures/10-nat-pat.png) | ![dhcp](docs/captures/11-dhcp-acl.png) |
+
 
 ## Installation
 
@@ -98,6 +119,7 @@ export LABFORGE_GNS3_PASSWORD=...
 | `labforge configure lab.yml` | pousse les configurations par les consoles (routeurs en parallèle) | ✓ |
 | `labforge test lab.yml [--only mot]` | exécute les tests et écrit `report.md`, `junit.xml`, `results.json` | ✓ |
 | `labforge run lab.yml --force` | `validate` + `up` + `configure` + `test` | ✓ |
+| `labforge layout lab.yml` | réapplique les positions x/y du YAML au projet existant | ✓ |
 | `labforge down` / `destroy` / `export` | arrête les nœuds, supprime le projet, exporte en `.gns3project` | ✓ |
 
 ## Format du fichier

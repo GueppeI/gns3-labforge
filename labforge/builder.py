@@ -109,10 +109,8 @@ def up(lab: Lab, api: GNS3, out_dir: Path, force: bool = False, log: Log = print
         state.data["links"][link_key(link.a, link.b)] = lk["link_id"]
         log(f"  ~ {link.a} <-> {link.b}")
 
-    title = lab.description or lab.name
-    api.add_drawing(pid, f'<svg width="600" height="30"><text font-family="Helvetica" font-size="16" '
-                         f'font-weight="bold" fill="#1f3a93">{_xml(title)}</text></svg>',
-                    min(p[0] for p in pos.values()), min(p[1] for p in pos.values()) - 80)
+    tx, ty = _title_pos(pos)
+    api.add_drawing(pid, _title_svg(lab), tx, ty)
 
     log("démarrage de tous les nœuds…")
     api.start_all(pid)
@@ -124,6 +122,29 @@ def up(lab: Lab, api: GNS3, out_dir: Path, force: bool = False, log: Log = print
     state.save()
     log(f"état enregistré dans {state.path}")
     return state
+
+
+def _title_pos(pos: Dict[str, tuple]) -> tuple:
+    return min(p[0] for p in pos.values()) - 60, min(p[1] for p in pos.values()) - 50
+
+
+def _title_svg(lab: Lab) -> str:
+    return (f'<svg width="300" height="24"><text font-family="Helvetica" font-size="14" '
+            f'font-weight="bold" fill="#1f3a93">{_xml(lab.name)}</text></svg>')
+
+
+def layout(lab: Lab, api: GNS3, state: State, log: Log = print) -> None:
+    """Réapplique les positions du YAML sur un projet existant (sans le reconstruire)."""
+    pid = state.project_id
+    pos = _layout(lab)
+    for node in api.nodes(pid):
+        if node["name"] in pos:
+            x, y = pos[node["name"]]
+            api.request("PUT", f"/projects/{pid}/nodes/{node['node_id']}", {"x": x, "y": y})
+            log(f"  {node['name']:<8} -> ({x}, {y})")
+    tx, ty = _title_pos(pos)
+    for d in api.request("GET", f"/projects/{pid}/drawings"):
+        api.request("PUT", f"/projects/{pid}/drawings/{d['drawing_id']}", {"x": tx, "y": ty, "svg": _title_svg(lab)})
 
 
 def _xml(text: str) -> str:

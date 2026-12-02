@@ -1,0 +1,123 @@
+Building configuration...
+
+Current configuration : 1588 bytes
+!
+! Last configuration change at 08:17:41 UTC Wed Dec 2 2026
+!
+version 15.2
+service timestamps debug datetime msec
+service timestamps log datetime msec
+!
+hostname CORE2
+!
+boot-start-marker
+boot-end-marker
+!
+!
+!
+no aaa new-model
+no ip icmp rate-limit unreachable
+!
+!
+!
+!
+!
+!
+no ip domain lookup
+ip cef
+no ipv6 cef
+!
+!
+multilink bundle-name authenticated
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+ip tcp synwait-time 5
+! 
+!
+!
+!
+!
+!
+!
+!
+!
+interface FastEthernet0/0
+ description LAN-B
+ ip address 192.168.20.1 255.255.255.0
+ ip access-group PROTECT-SRV out
+ ip helper-address 10.0.12.1
+ duplex full
+!
+interface FastEthernet1/0
+ description vers EDGE
+ ip address 10.0.2.2 255.255.255.252
+ speed auto
+ duplex auto
+!
+interface FastEthernet1/1
+ description vers CORE1
+ ip address 10.0.12.2 255.255.255.252
+ speed auto
+ duplex auto
+!
+interface FastEthernet2/0
+ no ip address
+ shutdown
+ speed auto
+ duplex auto
+!
+interface FastEthernet2/1
+ no ip address
+ shutdown
+ speed auto
+ duplex auto
+!
+router ospf 1
+ router-id 3.3.3.3
+ passive-interface FastEthernet0/0
+ network 10.0.2.0 0.0.0.3 area 0
+ network 10.0.12.0 0.0.0.3 area 0
+ network 192.168.20.0 0.0.0.255 area 0
+!
+ip forward-protocol nd
+!
+!
+no ip http server
+no ip http secure-server
+!
+ip access-list extended PROTECT-SRV
+ remark le LAN-A ne doit pas pinguer SRV-B
+ deny   icmp 192.168.10.0 0.0.0.255 host 192.168.20.50 echo
+ permit ip any any
+!
+!
+!
+!
+control-plane
+!
+!
+line con 0
+ exec-timeout 0 0
+ privilege level 15
+ logging synchronous
+ stopbits 1
+line aux 0
+ exec-timeout 0 0
+ privilege level 15
+ logging synchronous
+ stopbits 1
+line vty 0 4
+ login
+!
+!
+end

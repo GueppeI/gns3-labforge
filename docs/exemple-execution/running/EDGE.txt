@@ -1,0 +1,123 @@
+Building configuration...
+
+Current configuration : 1553 bytes
+!
+! Last configuration change at 08:17:43 UTC Wed Dec 2 2026
+!
+version 15.2
+service timestamps debug datetime msec
+service timestamps log datetime msec
+!
+hostname EDGE
+!
+boot-start-marker
+boot-end-marker
+!
+!
+!
+no aaa new-model
+no ip icmp rate-limit unreachable
+!
+!
+!
+!
+!
+!
+no ip domain lookup
+ip cef
+no ipv6 cef
+!
+!
+multilink bundle-name authenticated
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+ip tcp synwait-time 5
+! 
+!
+!
+!
+!
+!
+!
+!
+!
+interface FastEthernet0/0
+ description vers ISP
+ ip address 203.0.113.1 255.255.255.252
+ ip nat outside
+ duplex full
+!
+interface FastEthernet1/0
+ description vers CORE1
+ ip address 10.0.1.1 255.255.255.252
+ ip nat inside
+ speed auto
+ duplex auto
+!
+interface FastEthernet1/1
+ description vers CORE2
+ ip address 10.0.2.1 255.255.255.252
+ ip nat inside
+ speed auto
+ duplex auto
+!
+interface FastEthernet2/0
+ no ip address
+ shutdown
+ speed auto
+ duplex auto
+!
+interface FastEthernet2/1
+ no ip address
+ shutdown
+ speed auto
+ duplex auto
+!
+router ospf 1
+ router-id 1.1.1.1
+ network 10.0.1.0 0.0.0.3 area 0
+ network 10.0.2.0 0.0.0.3 area 0
+ default-information originate
+!
+ip nat inside source list LABFORGE-NAT interface FastEthernet0/0 overload
+ip forward-protocol nd
+!
+!
+no ip http server
+no ip http secure-server
+ip route 0.0.0.0 0.0.0.0 203.0.113.2
+!
+ip access-list standard LABFORGE-NAT
+ permit 192.168.0.0 0.0.255.255
+!
+!
+!
+!
+control-plane
+!
+!
+line con 0
+ exec-timeout 0 0
+ privilege level 15
+ logging synchronous
+ stopbits 1
+line aux 0
+ exec-timeout 0 0
+ privilege level 15
+ logging synchronous
+ stopbits 1
+line vty 0 4
+ login
+!
+!
+end

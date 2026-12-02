@@ -1,0 +1,72 @@
+
+▶ validation de labs/entreprise-ospf.yml
+  9 nœuds (4 routeurs), 9 liens, 25 tests
+  ✓ lab valide (0 avertissement(s))
+
+▶ construction de LabForge_Entreprise dans GNS3
+  serveur GNS3 2.2.61 (http://127.0.0.1:3080)
+  suppression de l'ancien projet 0fa8ab71-8b39-4091-ac36-da965e7d527e
+  projet créé : LabForge_Entreprise (9f84f855-320c-423b-b13e-4b1d874ae3b7)
+    + ISP      c7200
+    + EDGE     c7200
+    + CORE1    c7200
+    + CORE2    c7200
+    + SW-A     Ethernet switch
+    + SW-B     Ethernet switch
+    + PCA      VPCS
+    + PCB      VPCS
+    + SRV-B    VPCS
+    ~ ISP:FastEthernet0/0 <-> EDGE:FastEthernet0/0
+    ~ EDGE:FastEthernet1/0 <-> CORE1:FastEthernet1/0
+    ~ EDGE:FastEthernet1/1 <-> CORE2:FastEthernet1/0
+    ~ CORE1:FastEthernet1/1 <-> CORE2:FastEthernet1/1
+    ~ CORE1:FastEthernet0/0 <-> SW-A:Ethernet0
+    ~ PCA:Ethernet0 <-> SW-A:Ethernet1
+    ~ CORE2:FastEthernet0/0 <-> SW-B:Ethernet0
+    ~ PCB:Ethernet0 <-> SW-B:Ethernet1
+    ~ SRV-B:Ethernet0 <-> SW-B:Ethernet2
+  démarrage de tous les nœuds…
+  état enregistré dans out/LabForge_Entreprise/state.json
+
+▶ configuration des équipements par la console
+  configuration de 4 routeur(s) en parallèle…
+    ISP (30s)            OK
+    EDGE (49s)           OK
+    CORE1 (34s)          OK
+    CORE2 (48s)          OK
+  attente de 40s (convergence du routage avant les clients DHCP)…
+  configuration de 3 PC…
+    PCA (9s)             OK
+    PCB (9s)             OK
+    SRV-B (4s)           OK
+
+▶ exécution de 25 test(s)
+  ✓ Convergence initiale (PCB -> Internet)           8.8.8.8 joignable après 1.2s (1 essais)
+  ✓ EDGE a 2 voisins OSPF FULL                       « FULL/ » ×2 trouvé
+  ✓ Route par défaut apprise par OSPF sur CORE1      « O\*E2\s+0\.0\.0\.0/0 » trouvé
+  ✓ 2 baux DHCP (local + relais) sur CORE1           « 192\.168\.(10|20)\.1\d\d » ×2 trouvé
+  ✓ PCA -> PCB (inter-sites via OSPF)                5/5 réponses vers PCB (192.168.20.100), attendu : succès
+  ✓ PCB -> Internet (NAT/PAT)                        5/5 réponses vers 8.8.8.8, attendu : succès
+  ✓ Traduction PAT visible sur EDGE                  « icmp 203\.0\.113\.1: » trouvé
+  ✓ PCB -> SRV-B (même LAN)                          5/5 réponses vers SRV-B (192.168.20.50), attendu : succès
+  ✓ PCA -> SRV-B bloqué par l'ACL                    0/5 réponses vers SRV-B (192.168.20.50), attendu : échec
+  ✓ Compteur de l'ACL incrémenté                     « deny icmp .* \(\d+ match » trouvé
+  ✓ L'ISP ne route pas les adresses privées          0/5 réponses vers 192.168.10.1, attendu : échec
+  ✓ Chemin nominal PCA -> Internet par le lien direct chemin : 192.168.10.1 → 10.0.1.1 → 8.8.8.8
+  ✓ Coupure du câble EDGE-CORE1                      lien EDGE:FastEthernet1/0 ↔ CORE1:FastEthernet1/0 coupé (câble suspendu)
+  ✓ Reconvergence après coupure de câble             8.8.8.8 joignable après 42.8s (17 essais)
+  ✓ Nouveau chemin via CORE2                         chemin : 192.168.10.1 → 10.0.12.2 → 10.0.2.1 → 8.8.8.8
+  ✓ CORE1 n'a plus qu'un voisin                      « FULL/ » ×1 trouvé
+  ✓ Réparation du câble                              lien EDGE:FastEthernet1/0 ↔ CORE1:FastEthernet1/0 rétabli
+  ✓ Attente de la réadjacence                        pause de 50s
+  ✓ EDGE retrouve ses 2 voisins                      « FULL/ » ×2 trouvé
+  ✓ Retour au chemin nominal                         chemin : 192.168.10.1 → 10.0.1.1 → 8.8.8.8
+  ✓ Shutdown de CORE1 Fa1/0                          CORE1:FastEthernet1/0 shutdown
+  ✓ Reconvergence après shutdown                     8.8.8.8 joignable après 8.9s (4 essais)
+  ✓ Réactivation de CORE1 Fa1/0                      CORE1:FastEthernet1/0 no shutdown
+  ✓ Attente de la réadjacence (2)                    pause de 50s
+  ✓ Lab revenu à l'état nominal                      « FULL/ » ×2 trouvé
+
+  19/19 vérifications réussies  → out/LabForge_Entreprise/report.md
+
+  terminé en 294s

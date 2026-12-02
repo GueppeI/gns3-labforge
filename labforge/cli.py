@@ -126,6 +126,12 @@ def cmd_report(args, lab: Lab) -> int:
     return 0
 
 
+def cmd_layout(args, lab: Lab) -> int:
+    title("réapplication des positions du YAML")
+    builder.layout(lab, GNS3.from_env(), builder.State.load(out_dir(args, lab)))
+    return 0
+
+
 def cmd_down(args, lab: Lab) -> int:
     title("arrêt des nœuds")
     builder.down(GNS3.from_env(), builder.State.load(out_dir(args, lab)))
@@ -170,6 +176,7 @@ COMMANDS = {
     "configure": (cmd_configure, "pousse les configurations par les consoles"),
     "test": (cmd_test, "exécute les tests et écrit report.md + junit.xml"),
     "report": (cmd_report, "régénère les rapports depuis results.json"),
+    "layout": (cmd_layout, "réapplique les positions x/y du YAML au projet existant"),
     "down": (cmd_down, "arrête les nœuds"),
     "destroy": (cmd_destroy, "supprime le projet GNS3"),
     "export": (cmd_export, "exporte le projet en .gns3project"),

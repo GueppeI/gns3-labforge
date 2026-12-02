@@ -14,14 +14,14 @@ defaults:
 nodes:
   ISP:
     x: 0
-    y: -330
+    y: -160
     interfaces:
       Loopback0: 8.8.8.8/32            # « Internet »
       f0/0: {ip: 203.0.113.2/30, description: vers EDGE}
 
   EDGE:
     x: 0
-    y: -170
+    y: -85
     interfaces:
       f0/0: {ip: 203.0.113.1/30, nat: outside, description: vers ISP}
       f1/0: {ip: 10.0.1.1/30, nat: inside, description: vers CORE1}
@@ -37,7 +37,7 @@ nodes:
       inside: [192.168.0.0/16]
 
   CORE1:
-    x: -230
+    x: -150
     y: 0
     interfaces:
       f0/0: {ip: 192.168.10.1/24, description: LAN-A}
@@ -61,7 +61,7 @@ nodes:
         exclude: [192.168.20.1-192.168.20.99]
 
   CORE2:
-    x: 230
+    x: 150
     y: 0
     interfaces:
       f0/0: {ip: 192.168.20.1/24, description: LAN-B, helper: 10.0.12.1, acl_out: PROTECT-SRV}
@@ -76,11 +76,11 @@ nodes:
         - deny icmp 192.168.10.0 0.0.0.255 host 192.168.20.50 echo
         - permit ip any any
 
-  SW-A: {template: Ethernet switch, x: -230, y: 150}
-  SW-B: {template: Ethernet switch, x: 230, y: 150}
-  PCA: {template: VPCS, ip: dhcp, x: -230, y: 290}
-  PCB: {template: VPCS, ip: dhcp, x: 140, y: 290}
-  SRV-B: {template: VPCS, ip: 192.168.20.50/24, gateway: 192.168.20.1, x: 320, y: 290}
+  SW-A: {template: Ethernet switch, x: -150, y: 80}
+  SW-B: {template: Ethernet switch, x: 150, y: 80}
+  PCA: {template: VPCS, ip: dhcp, x: -150, y: 160}
+  PCB: {template: VPCS, ip: dhcp, x: 90, y: 160}
+  SRV-B: {template: VPCS, ip: 192.168.20.50/24, gateway: 192.168.20.1, x: 210, y: 160}
 
 links:
   - [ISP:f0/0, EDGE:f0/0]
