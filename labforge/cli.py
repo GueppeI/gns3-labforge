@@ -12,7 +12,7 @@ from . import __version__, builder
 from .gns3 import GNS3, GNS3Error
 from .model import Lab, LabError, load_lab
 from .render import mermaid, render_cfg_file
-from .report import junit, markdown
+from .report import ACTIONS, junit, markdown
 from .runner import Result, Runner
 from .validate import has_errors, validate
 
@@ -106,7 +106,7 @@ def _write_reports(lab: Lab, results: List[Result], od: Path, api: Optional[GNS3
         version = None
     (od / "report.md").write_text(markdown(lab, results, version))
     (od / "junit.xml").write_text(junit(lab, results))
-    checks = [r for r in results if r.kind not in ("wait", "cut_link", "restore_link")]
+    checks = [r for r in results if r.kind not in ACTIONS]
     ok = sum(r.passed for r in checks)
     color = "1;32" if ok == len(checks) else "1;31"
     print(c(f"\n  {ok}/{len(checks)} vérifications réussies", color) + f"  → {od / 'report.md'}")

@@ -97,6 +97,21 @@ class Telnet:
                 data, self.buf = self.buf, b""
                 return -1, None, data
 
+    def wait_for(self, pattern: Pattern[bytes], timeout: float) -> Optional[int]:
+        """Attend un motif SANS consommer le tampon ; renvoie sa position ou None."""
+        deadline = time.monotonic() + timeout
+        while True:
+            m = pattern.search(self.buf)
+            if m:
+                return m.start()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            try:
+                self._fill(min(remaining, 0.5))
+            except EOFError:
+                return None
+
     def read_eager(self, wait: float = 0.3) -> bytes:
         end = time.monotonic() + wait
         while time.monotonic() < end:
@@ -131,6 +146,7 @@ IOS_ASK = [
     re.compile(rb"Password: ?$"),
     re.compile(rb"\]\? ?$"),                     # Destination filename [startup-config]?
 ]
+SYSLOG = re.compile(r"^\*?[A-Z][a-z]{2}\s+\d+ [\d:.]+: %[A-Z0-9_]+-\d-")
 IOS_ERROR = re.compile(r"^% (Invalid|Incomplete|Ambiguous|Unknown|Bad|Unrecognized).*$", re.M)
 
 
@@ -166,8 +182,21 @@ class IOSSession:
         self.transcript.clear()
 
     def cmd(self, line: str, timeout: float = 60) -> str:
-        """Envoie une ligne et renvoie la sortie (sans l'écho ni le prompt)."""
+        """Envoie une ligne et renvoie la sortie (sans l'écho ni le prompt).
+
+        Piège classique : un message syslog arrivé juste avant (ex. voisin OSPF
+        qui tombe) est suivi d'un prompt réaffiché par « logging synchronous ».
+        Si on prend ce vieux prompt pour la fin de la commande, la sortie est vide
+        et toutes les commandes suivantes sont décalées d'un cran. On jette donc
+        tout ce qui précède l'écho de la commande avant d'attendre le prompt.
+        """
+        self.t.read_eager(0.05)
         self.t.write(line.encode() + b"\r")
+        if line.strip():
+            pos = self.t.wait_for(re.compile(re.escape(line.strip().encode())), min(timeout, 15))
+            if pos is not None:
+                start = max(self.t.buf.rfind(b"\n", 0, pos), self.t.buf.rfind(b"\r", 0, pos))
+                self.t.buf = self.t.buf[start + 1:]
         idx, m, data = self.t.expect(IOS_ASK, timeout)
         while idx in (1, 2, 5):               # questions interactives
             self.t.write(b"yes\r" if idx == 1 else b"\r")
@@ -181,6 +210,10 @@ class IOSSession:
         lines = body.split("\n")
         if lines and line.strip() and line.strip() in lines[0]:
             lines = lines[1:]
+        # messages syslog affichés au milieu d'une sortie + prompt réaffiché par logging synchronous
+        lines = [x for x in lines if not SYSLOG.match(x.strip())]
+        while lines and IOS_PROMPT.fullmatch(lines[-1].strip().encode()):
+            lines.pop()
         out = "\n".join(lines).strip("\n")
         shown = self.prompt + line
         self.transcript.append(f"{shown}\n{out}" if out else shown)

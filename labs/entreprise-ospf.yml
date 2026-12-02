@@ -98,7 +98,7 @@ tests:
   - name: Convergence initiale (PCB -> Internet)
     converge: {from: PCB, to: 8.8.8.8, timeout: 120}
   - name: EDGE a 2 voisins OSPF FULL
-    show: {node: EDGE, command: show ip ospf neighbor, match: FULL, count: 2}
+    show: {node: EDGE, command: show ip ospf neighbor, match: 'FULL/', count: 2}
   - name: Route par défaut apprise par OSPF sur CORE1
     show: {node: CORE1, command: show ip route ospf, match: 'O\*E2\s+0\.0\.0\.0/0'}
   - name: 2 baux DHCP (local + relais) sur CORE1
@@ -130,13 +130,13 @@ tests:
   - name: Nouveau chemin via CORE2
     trace: {from: PCA, to: 8.8.8.8, via: 10.0.12.2, not_via: 10.0.1.1}
   - name: CORE1 n'a plus qu'un voisin
-    show: {node: CORE1, command: show ip ospf neighbor, match: FULL, count: 1}
+    show: {node: CORE1, command: show ip ospf neighbor, match: 'FULL/', count: 1}
   - name: Réparation du câble
     restore_link: [EDGE:f1/0, CORE1:f1/0]
   - name: Attente de la réadjacence
     wait: 50
   - name: EDGE retrouve ses 2 voisins
-    show: {node: EDGE, command: show ip ospf neighbor, match: FULL, count: 2}
+    show: {node: EDGE, command: show ip ospf neighbor, match: 'FULL/', count: 2}
   - name: Retour au chemin nominal
     trace: {from: PCA, to: 8.8.8.8, via: 10.0.1.1}
 
@@ -150,4 +150,4 @@ tests:
   - name: Attente de la réadjacence (2)
     wait: 50
   - name: Lab revenu à l'état nominal
-    show: {node: EDGE, command: show ip ospf neighbor, match: FULL, count: 2}
+    show: {node: EDGE, command: show ip ospf neighbor, match: 'FULL/', count: 2}

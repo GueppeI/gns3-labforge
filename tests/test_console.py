@@ -46,6 +46,19 @@ class TestIOSSession(unittest.TestCase):
         self.assertEqual(out, "Cisco IOS Software, 7200 Software (C7200-ADVENTERPRISEK9-M)")
         self.assertEqual(self.s.transcript[-1].splitlines()[0], "EDGE#show version")
 
+    def test_syslog_lines_are_dropped(self):
+        out = self.s.cmd("show ip ospf neighbor")
+        self.assertEqual(out.count("FULL"), 1, out)
+        self.assertNotIn("%OSPF", out)
+        self.assertFalse(out.rstrip().endswith("EDGE#"))
+
+    def test_stale_prompt_does_not_shift_outputs(self):
+        self.fake.race = True
+        out = self.s.cmd("show ip ospf neighbor")
+        self.assertIn("FULL/DR", out)
+        self.assertEqual(self.s.cmd("show version"),
+                         "Cisco IOS Software, 7200 Software (C7200-ADVENTERPRISEK9-M)")
+
     def test_configure_reports_errors(self):
         errors = self.s.configure(["interface FastEthernet0/0", " no shutdown", "exit", "bogus command"])
         self.assertEqual(len(errors), 1)

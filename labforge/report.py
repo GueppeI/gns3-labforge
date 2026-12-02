@@ -9,6 +9,8 @@ from .model import Lab
 from .render import mermaid
 from .runner import Result
 
+ACTIONS = ("wait", "cut_link", "restore_link", "shutdown", "no_shutdown")
+
 KIND_LABEL = {
     "ping": "ping", "show": "vérif. show", "trace": "traceroute", "converge": "convergence",
     "wait": "pause", "cut_link": "panne", "restore_link": "réparation",
@@ -18,7 +20,7 @@ KIND_LABEL = {
 
 def markdown(lab: Lab, results: List[Result], gns3_version: Optional[str] = None,
              with_outputs: bool = True) -> str:
-    checks = [r for r in results if r.kind not in ("wait", "cut_link", "restore_link")]
+    checks = [r for r in results if r.kind not in ACTIONS]
     passed = sum(r.passed for r in checks)
     total_time = sum(r.seconds for r in results)
     now = dt.datetime.now().strftime("%d.%m.%Y %H:%M")
@@ -45,8 +47,8 @@ def markdown(lab: Lab, results: List[Result], gns3_version: Optional[str] = None
     ]
     for i, r in enumerate(results, 1):
         icon = "✅" if r.passed else "❌"
-        if r.kind in ("wait", "cut_link", "restore_link"):
-            icon = "⚙️"
+        if r.kind in ACTIONS:
+            icon = "⚙️" if r.passed else "❌"
         detail = r.detail.replace("|", "\\|")
         out.append(f"| {i} | {r.name} | {KIND_LABEL.get(r.kind, r.kind)} | {icon} | {r.seconds:.1f}s | {detail} |")
 
@@ -66,7 +68,7 @@ def markdown(lab: Lab, results: List[Result], gns3_version: Optional[str] = None
 
 
 def junit(lab: Lab, results: List[Result]) -> str:
-    cases = [r for r in results if r.kind not in ("wait", "cut_link", "restore_link")]
+    cases = [r for r in results if r.kind not in ACTIONS]
     failures = sum(not r.passed for r in cases)
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
              f'<testsuite name="{escape(lab.name)}" tests="{len(cases)}" failures="{failures}" '

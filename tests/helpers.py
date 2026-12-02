@@ -34,6 +34,7 @@ class FakeIOS(threading.Thread):
         self.mode = ">"
         self.received_negotiation = b""
         self.lines = []
+        self.race = False   # simule un syslog + prompt réaffiché juste avant la réponse
 
     def prompt(self):
         return f"\r\n{self.hostname}{self.mode}".encode()
@@ -57,6 +58,12 @@ class FakeIOS(threading.Thread):
                     b".!!!!\r\nSuccess rate is 80 percent (4/5), round-trip min/avg/max = 1/2/4 ms")
         elif line == "write memory":
             return b"Building configuration...\r\n[OK]"
+        elif line == "show ip ospf neighbor":
+            return (b"Neighbor ID     Pri   State           Dead Time   Address         Interface\r\n"
+                    b"2.2.2.2           1   FULL/DR         00:00:35    10.0.1.2        FastEthernet1/0\r\n"
+                    + f"{self.hostname}#\r\n".encode()
+                    + b"*Dec  2 08:11:29.943: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on FastEthernet1/0 "
+                      b"from LOADING to FULL, Loading Done")
         elif line == "show version":
             return b"Cisco IOS Software, 7200 Software (C7200-ADVENTERPRISEK9-M)"
         return b""
@@ -83,6 +90,13 @@ class FakeIOS(threading.Thread):
                 text = line.decode()
                 self.lines.append(text)
                 out = self.answer(text)
+                if self.race:
+                    self.race = False
+                    conn.sendall(b"\r\n*Dec  2 08:11:29.943: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on "
+                                 b"FastEthernet1/0 from FULL to DOWN, Neighbor Down: Dead timer expired"
+                                 + self.prompt())
+                    import time
+                    time.sleep(0.4)
                 conn.sendall(text.encode() + (b"\r\n" + out if out else b"") + self.prompt())
         conn.close()
         self.srv.close()
