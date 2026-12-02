@@ -74,6 +74,7 @@ class FakeIOS(threading.Thread):
         conn.sendall(bytes([255, 251, 1, 255, 251, 3, 255, 253, 31]))
         conn.sendall(b"\r\n\r\nPress RETURN to get started!\r\n")
         buf = b""
+        raw = b""
         while True:
             try:
                 data = conn.recv(4096)
@@ -81,10 +82,20 @@ class FakeIOS(threading.Thread):
                 break
             if not data:
                 break
-            while data.startswith(b"\xff") and len(data) >= 3:
-                self.received_negotiation += data[:3]
-                data = data[3:]
-            buf += data
+            # retire les réponses de négociation (IAC x y) où qu'elles soient dans le flux
+            raw += data
+            clean, i = bytearray(), 0
+            while i < len(raw):
+                if raw[i] == 255:
+                    if i + 2 >= len(raw):
+                        break
+                    self.received_negotiation += raw[i:i + 3]
+                    i += 3
+                else:
+                    clean.append(raw[i])
+                    i += 1
+            raw = raw[i:]
+            buf += bytes(clean)
             while b"\r" in buf:
                 line, buf = buf.split(b"\r", 1)
                 text = line.decode()
